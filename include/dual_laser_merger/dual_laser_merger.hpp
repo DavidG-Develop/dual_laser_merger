@@ -24,6 +24,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "laser_geometry/laser_geometry.hpp"
@@ -31,6 +32,7 @@
 #include "message_filters/sync_policies/approximate_time.h"
 #include "message_filters/synchronizer.h"
 #include "rclcpp/rclcpp.hpp"
+#include "rcl_interfaces/msg/parameter_descriptor.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "sensor_msgs/point_cloud2_iterator.hpp"
@@ -38,6 +40,7 @@
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/static_transform_broadcaster.hpp"
 #include "tf2_sensor_msgs/tf2_sensor_msgs.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 
@@ -53,6 +56,9 @@ private:
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer;
   std::shared_ptr<tf2_ros::TransformListener> tf2_listener;
   std::shared_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster;
+  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> static_tf2_broadcaster;
+  std::unordered_map<std::string, geometry_msgs::msg::TransformStamped> static_transforms;
+  bool use_static_tf;
   std::shared_ptr<message_filters::Synchronizer<message_filters::sync_policies::ApproximateTime<
       sensor_msgs::msg::LaserScan, sensor_msgs::msg::LaserScan>>>
   message_filter;
@@ -96,6 +102,7 @@ private:
     const sensor_msgs::msg::LaserScan::ConstSharedPtr & lidar_2_msg);
   void declare_param();
   void refresh_param();
+  void broadcast_calibration_transform(const geometry_msgs::msg::TransformStamped & transform);
 };
 
 }  // namespace merger_node

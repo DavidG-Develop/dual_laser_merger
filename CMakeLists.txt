@@ -28,6 +28,13 @@ if(BUILD_TESTING)
   set(ament_pep257_FOUND TRUE)
   set(ament_xmllint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_test REQUIRED)
+  ament_add_test(calibration_tf
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/test_calibration_tf.py"
+      "$<TARGET_FILE:dual_laser_merger_node>"
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO
+    TIMEOUT 90)
 endif()
 
 ament_auto_package()

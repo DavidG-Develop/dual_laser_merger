@@ -78,6 +78,25 @@ ros2 launch dual_laser_merger demo_laser_merger.launch.py
 
 ## Usage
 
+Set `use_static_tf` to `true` to publish calibration transforms on `/tf_static`
+only when an input frame is first seen or its calibration offsets change:
+
+```yaml
+dual_laser_merger:
+  ros__parameters:
+    use_static_tf: true
+```
+
+The default is `false`, preserving per-scan publication on `/tf`. Set this
+parameter at startup; changing the publication mode requires restarting the node.
+Both modes still require TF connections from the input sensor frames to
+`target_frame`.
+
+Offset changes are applied during scan processing only while
+`enable_calibration` is `true`. Static updates replace the calibration for all
+timestamps and remain available to late subscribers. Use the default dynamic
+mode when timestamped calibration history is required.
+
 This is included as a launch file as shown
 
 ```

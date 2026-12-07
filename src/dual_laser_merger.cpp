@@ -51,7 +51,11 @@ MergerNode::MergerNode(const rclcpp::NodeOptions & options)
   message_filter->setAgePenalty(tolerance_param);
   message_filter->registerCallback(
     std::bind(&MergerNode::sub_callback, this, std::placeholders::_1, std::placeholders::_2));
-  tf2_broadcaster = std::make_shared<tf2_ros::TransformBroadcaster>(*this);
+  if (use_static_tf) {
+    static_tf2_broadcaster = std::make_shared<tf2_ros::StaticTransformBroadcaster>(*this);
+  } else {
+    tf2_broadcaster = std::make_shared<tf2_ros::TransformBroadcaster>(*this);
+  }
 }
 
 void MergerNode::declare_param()
@@ -61,6 +65,10 @@ void MergerNode::declare_param()
   this->declare_parameter("merged_scan_topic", "merged");
   this->declare_parameter("merged_cloud_topic", "merged_cloud");
   target_frame_param = this->declare_parameter("target_frame", "");
+  rcl_interfaces::msg::ParameterDescriptor static_tf_descriptor;
+  static_tf_descriptor.description = "Publish calibration transforms on /tf_static instead of /tf";
+  static_tf_descriptor.read_only = true;
+  use_static_tf = this->declare_parameter("use_static_tf", false, static_tf_descriptor);
   tolerance_param = this->declare_parameter("tolerance", 0.01);
   input_queue_size_param =
     this->declare_parameter("queue_size", static_cast<int>(std::thread::hardware_concurrency()));
@@ -109,6 +117,28 @@ void MergerNode::refresh_param()
   this->get_parameter("allowed_radius", allowed_radius_param);
   this->get_parameter("enable_shadow_filter", enable_shadow_filter_param);
   this->get_parameter("enable_average_filter", enable_average_filter_param);
+}
+
+void MergerNode::broadcast_calibration_transform(
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  if (!use_static_tf) {
+    tf2_broadcaster->sendTransform(transform);
+    return;
+  }
+
+  const auto previous = static_transforms.find(transform.child_frame_id);
+  if (previous != static_transforms.end() &&
+    previous->second.header.frame_id == transform.header.frame_id &&
+    previous->second.transform == transform.transform)
+  {
+    return;
+  }
+
+  // Apply calibration immediately; the listener may receive our publication later.
+  tf2_buffer->setTransform(transform, this->get_fully_qualified_name(), true);
+  static_tf2_broadcaster->sendTransform(transform);
+  static_transforms[transform.child_frame_id] = transform;
 }
 
 void MergerNode::sub_callback(
@@ -169,7 +199,7 @@ void MergerNode::sub_callback(
       tf2_msg.transform.rotation.y = tf2_quaternion.y();
       tf2_msg.transform.rotation.z = tf2_quaternion.z();
       tf2_msg.transform.rotation.w = tf2_quaternion.w();
-      tf2_broadcaster->sendTransform(tf2_msg);
+      broadcast_calibration_transform(tf2_msg);
       cloud_in_1.header.frame_id = tf2_msg.child_frame_id;
 
       try {
@@ -192,7 +222,7 @@ void MergerNode::sub_callback(
       tf2_msg.transform.rotation.y = tf2_quaternion.y();
       tf2_msg.transform.rotation.z = tf2_quaternion.z();
       tf2_msg.transform.rotation.w = tf2_quaternion.w();
-      tf2_broadcaster->sendTransform(tf2_msg);
+      broadcast_calibration_transform(tf2_msg);
       cloud_in_2.header.frame_id = tf2_msg.child_frame_id;
 
       try {
